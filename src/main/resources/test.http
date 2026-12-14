@@ -1,0 +1,11 @@
+POST http://localhost:8080/api/orders
+Content-Type: application/json
+
+{
+  "customerName": "Ifesinachukwu",
+  "productId": 1,
+  "quantity": 2
+}
+
+###
+GET http://localhost:8080/api/orders

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fez Store - Shop</title>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { margin: 0; background: #f5f5f5; }
+        header { background: #ff6a00; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; flex-wrap: wrap; gap: 10px; }
+        header h1 { margin: 0; font-size: 22px; }
+        header input { padding: 10px; border: none; border-radius: 8px; width: 40%; min-width: 180px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 20px; }
+        .card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .card img { width: 100%; height: 180px; object-fit: cover; }
+        .card-body { padding: 12px; }
+        .card-body h3 { margin: 0 0 5px; font-size: 16px; }
+        .price { color: #ff6a00; font-weight: bold; font-size: 18px; margin: 5px 0; }
+        .cat { color: #888; font-size: 13px; }
+        button { background: #ff6a00; color: white; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        button:hover { background: #e55e00; }
+        #cartBox { background: white; color: #ff6a00; padding: 8px 14px; border-radius: 20px; font-weight: bold; display: flex; gap: 10px; align-items: center; }
+        #checkoutBtn { background: #0a7a42; width: auto; padding: 8px 14px; }
+        #checkoutBtn:disabled { background: #ccc; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🛍️ Fez Store</h1>
+    <input id="search" placeholder="Search products..." oninput="filterProducts()">
+    <div id="cartBox">
+        <span id="cart">Cart: 0 | NGN 0</span>
+        <button id="checkoutBtn" onclick="payWithPaystack()" disabled>Checkout</button>
+    </div>
+</header>
+
+<div id="loading" style="padding:20px;">Loading products...</div>
+<div class="grid" id="grid"></div>
+
+<script>
+    const PAYSTACK_PUBLIC_KEY = 'pk_test_bd48eeb8a1a5342154630e93ecc2554931b07244';
+
+    let allProducts = [];
+    let cart = [];
+
+    function getImage(p) {
+        const n = p.name.toLowerCase();
+        if (n.includes('air') || n.includes('shoe')) return 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600';
+        if (n.includes('iphone') || n.includes('case')) return 'https://images.unsplash.com/photo-1601593346740-925612772716?w=600';
+        if (n.includes('ankara') || n.includes('gown') || n.includes('fashion')) return 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=600';
+        if (n.includes('water') || n.includes('bottle')) return 'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=600';
+        return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600';
+    }
+
+    async function load() {
+        const res = await fetch('/api/products');
+        allProducts = await res.json();
+        render(allProducts);
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    function render(list) {
+        document.getElementById('grid').innerHTML = list.map(p => `
+    <div class="card">
+      <img src="${getImage(p)}">
+      <div class="card-body">
+        <h3>${p.name}</h3>
+        <div class="cat">${p.category || ''}</div>
+        <div class="price">NGN ${Number(p.price).toLocaleString()}</div>
+        <button onclick="addToCart(${p.id}, '${p.name.replace(/'/g,"")}', ${p.price})">Add to Cart</button>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    function filterProducts() {
+        const q = document.getElementById('search').value.toLowerCase();
+        render(allProducts.filter(p => p.name.toLowerCase().includes(q)));
+    }
+
+    function addToCart(id, name, price) {
+        cart.push({ id, name, price: Number(price) });
+        updateCart();
+    }
+
+    function updateCart() {
+        const total = cart.reduce((s, i) => s + i.price, 0);
+        document.getElementById('cart').innerText = `Cart: ${cart.length} | NGN ${total.toLocaleString()}`;
+        document.getElementById('checkoutBtn').disabled = cart.length === 0;
+    }
+
+    function payWithPaystack() {
+        if (cart.length === 0) return;
+        const total = cart.reduce((s, i) => s + i.price, 0);
+        const email = prompt('Enter your email for receipt:', 'customer@test.com');
+        if (!email) return;
+
+        let handler = PaystackPop.setup({
+            key: PAYSTACK_PUBLIC_KEY,
+            email: email,
+            amount: total * 100,
+            currency: 'NGN',
+            ref: 'FEZ-' + Math.floor(Math.random() * 1000000000),
+            metadata: { cart: cart.map(c => c.name).join(', ') },
+            callback: function(response) {
+                alert('Payment successful! Ref: ' + response.reference);
+                cart = [];
+                updateCart();
+            },
+            onClose: function() {
+                alert('Payment cancelled');
+            }
+        });
+        handler.openIframe();
+    }
+
+    load();
+</script>
+</body>
+</html>

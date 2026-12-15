@@ -1,30 +1,26 @@
 package com.example.store;
-
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "orders")
+@Entity @Table(name="orders")
 public class Order {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String customerName;
-    private Long productId;
-    private int quantity;
-    private double totalPrice;
-    private String status = "PENDING";
-
-    public Order() {}
+    private String customerEmail;
+    private String items;
+    private double total;
+    private String paystackRef;
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     public Long getId() { return id; }
-    public String getCustomerName() { return customerName; }
-    public void setCustomerName(String customerName) { this.customerName = customerName; }
-    public Long getProductId() { return productId; }
-    public void setProductId(Long productId) { this.productId = productId; }
-    public int getQuantity() { return quantity; }
-    public void setQuantity(int quantity) { this.quantity = quantity; }
-    public double getTotalPrice() { return totalPrice; }
-    public void setTotalPrice(double totalPrice) { this.totalPrice = totalPrice; }
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public void setId(Long id) { this.id = id; }
+    public String getCustomerEmail() { return customerEmail; }
+    public void setCustomerEmail(String e) { this.customerEmail = e; }
+    public String getItems() { return items; }
+    public void setItems(String i) { this.items = i; }
+    public double getTotal() { return total; }
+    public void setTotal(double t) { this.total = t; }
+    public String getPaystackRef() { return paystackRef; }
+    public void setPaystackRef(String r) { this.paystackRef = r; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
 }

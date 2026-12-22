@@ -47,7 +47,7 @@
 
     function getImage(p) {
         if (p.imageUrl) return p.imageUrl;
-        const n = (p.name || ").toLowerCase();
+        const n = (p.name || "").toLowerCase();
         if (n.includes('air') || n.includes('shoe')) return 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600';
         if (n.includes('iphone') || n.includes('case')) return 'https://images.unsplash.com/photo-1601593346740-925612772716?w=600';
         if (n.includes('ankara') || n.includes('gown') || n.includes('fashion')) return 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=600';

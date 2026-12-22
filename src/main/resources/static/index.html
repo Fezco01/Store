@@ -67,10 +67,10 @@
     <div class="card">
       <img src="${getImage(p)}">
       <div class="card-body">
-        <h3>${p.name}</h3>
+        <h3>${p.name || 'Unnamed Product'}</h3>
         <div class="cat">${p.category || ''}</div>
         <div class="price">NGN ${Number(p.price).toLocaleString()}</div>
-        <button onclick="addToCart(${p.id}, '${p.name.replace(/'/g,"")}', ${p.price})">Add to Cart</button>
+        <button onclick="addToCart(${p.id}, '${(p.name || 'Product').replace(/'/g,"")}', ${p.price})">Add to Cart</button>
       </div>
     </div>
   `).join('');
@@ -78,7 +78,7 @@
 
     function filterProducts() {
         const q = document.getElementById('search').value.toLowerCase();
-        render(allProducts.filter(p => p.name.toLowerCase().includes(q)));
+        render(allProducts.filter(p => (p.name || '').toLowerCase().includes(q)));
     }
 
     function addToCart(id, name, price) {

@@ -1,12 +1,82 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fez Admin</title>
-    <style>body{font-family:Arial;padding:20px;max-width:600px;margin:auto}input,textarea{width:100%;padding:10px;margin:8px 0}button{background:#ff6a00;color:#fff;border:none;padding:12px;width:100%;border-radius:8px;font-weight:bold}.card{border:1px solid #ddd;padding:10px;margin:10px 0;border-radius:10px}</style></head>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Fez Admin</title>
+    <style>body {
+        font-family: Arial;
+        padding: 20px;
+        max-width: 600px;
+        margin: auto
+    }
+
+    input, textarea {
+        width: 100%;
+        padding: 10px;
+        margin: 8px 0
+    }
+
+    button {
+        background: #ff6a00;
+        color: #fff;
+        border: none;
+        padding: 12px;
+        width: 100%;
+        border-radius: 8px;
+        font-weight: bold
+    }
+
+    .card {
+        border: 1px solid #ddd;
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 10px
+    }</style>
+</head>
 <body><h1>Fez Store - Admin</h1>
-<input id="name" placeholder="Product name"><input id="price" type="number" placeholder="Price NGN"><input id="category" placeholder="Category e.g Shoes"><input id="image" placeholder="Image URL (paste Unsplash link)"><textarea id="desc" placeholder="Description"></textarea><input id="stock" type="number" placeholder="Stock" value="10">
-<button onclick="add()">Add Product</button><h2>Orders</h2><div id="orders"></div><h2>Products</h2><div id="list"></div>
+<input id="name" placeholder="Product name"><input id="price" type="number" placeholder="Price NGN"><input id="category"
+                                                                                                           placeholder="Category e.g Shoes"><input
+        id="image" placeholder="Image URL (paste Unsplash link)"><textarea id="desc"
+                                                                           placeholder="Description"></textarea><input
+        id="stock" type="number" placeholder="Stock" value="10">
+<button onclick="add()">Add Product</button>
+<h2>Orders</h2>
+<div id="orders"></div>
+<h2>Products</h2>
+<div id="list"></div>
 <script>
-    async function load(){let r=await fetch('/api/products');let ps=await r.json();document.getElementById('list').innerHTML=ps.map(p=>`<div class="card"><b>${p.name}</b> - NGN ${p.price} <button onclick="del(${p.id})">Delete</button></div>`).join('');
-        let o=await (await fetch('/api/orders')).json();document.getElementById('orders').innerHTML=o.map(x=>`<div class="card">${x.customerEmail} - NGN ${x.total} - ${x.items} - Ref:${x.paystackRef}</div>`).join('')||'No orders yet';}
-    async function add(){await fetch('/api/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.value,price:Number(price.value),category:category.value,imageUrl:image.value||'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',description:desc.value,stock:Number(stock.value||10)})});alert('Added!');load();}
-    async function del(id){await fetch('/api/products/'+id,{method:'DELETE'});load();}
+    async function load() {
+        let r = await fetch('/api/products');
+        let ps = await r.json();
+        document.getElementById('list').innerHTML = ps.map(p => `<div class="card"><b>${p.name}</b> - NGN ${p.price} <button onclick="del(${p.id})">Delete</button></div>`).join('');
+        let o = await (await fetch('/api/orders')).json();
+        document.getElementById('orders').innerHTML = o.map(x => `<div class="card">${x.customerEmail} - NGN ${x.total} - ${x.items} - Ref:${x.paystackRef}</div>`).join('') || 'No orders yet';
+    }
+
+    async function add() {
+        await fetch('/api/products', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                name: name.value,
+                price: Number(price.value),
+                category: category.value,
+                imageUrl: image.value || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
+                description: desc.value,
+                stock: Number(stock.value || 10)
+            })
+        });
+        alert('Added!');
+        load();
+    }
+
+    async function del(id) {
+        await fetch('/api/products/' + id, {method: 'DELETE'});
+        load();
+    }
+
     load();
-</script></body></html>
+</script>
+</body>
+</html>

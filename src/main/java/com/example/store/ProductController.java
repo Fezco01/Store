@@ -20,7 +20,8 @@ public class ProductController {
     }
 
     @PostMapping
-    public Product create(@RequestBody Product product) {
-        return repo.save(product);
-    }
+    public Product create(@RequestBody Product product) { return repo.save(product); }
+
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Long id) {repo.deleteById(id); }
 }

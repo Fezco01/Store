@@ -6,78 +6,132 @@
     <title>Fez Admin</title>
     <style>
         body{font-family:Arial;margin:20px;background:#f6f6f6}
-        input,textarea,select,button{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc}
+        input,textarea,select,button{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc;box-sizing:border-box}
         button{background:#111;color:#fff;cursor:pointer;font-weight:bold}
-        .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:16px}
+        .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:16px;max-width:800px;margin-left:auto;margin-right:auto}
         .row{border-bottom:1px solid #eee;padding:10px 0}
         .small{width:auto;padding:6px 12px}
+        #adminContent{display:none}
+        #loginError{color:red}
     </style>
 </head>
 <body>
-<h1>Fez Admin</h1>
 
-<div class="box">
-    <h2>Admin Key</h2>
+<div class="box" id="loginBox">
+    <h1>Fez Admin Login</h1>
     <input id="key" type="password" placeholder="Enter ADMIN_KEY">
-    <button onclick="saveKey()">Save Key & Load</button>
+    <button onclick="login()">Login</button>
+    <p id="loginError"></p>
 </div>
 
-<div class="box">
-    <h2>Add Product</h2>
-    <input id="name" placeholder="Name">
-    <input id="price" type="number" placeholder="Price">
-    <input id="category" placeholder="Category">
-    <input id="imageUrl" placeholder="Image URL">
-    <textarea id="description" placeholder="Description"></textarea>
-    <input id="stock" type="number" placeholder="Stock" value="10">
-    <button onclick="addProduct()">Add Product</button>
-</div>
+<div id="adminContent">
+    <div class="box">
+        <h1>Fez Admin</h1>
+        <button onclick="logout()">Logout</button>
+    </div>
 
-<div class="box"><h2>Products</h2><div id="products"></div></div>
-<div class="box"><h2>Orders</h2><div id="orders"></div></div>
+    <div class="box">
+        <h2>Add Product</h2>
+        <input id="name" placeholder="Name">
+        <input id="price" type="number" placeholder="Price">
+        <input id="category" placeholder="Category">
+        <input id="imageUrl" placeholder="Image URL">
+        <textarea id="description" placeholder="Description"></textarea>
+        <input id="stock" type="number" placeholder="Stock" value="10">
+        <button onclick="addProduct()">Add Product</button>
+    </div>
+
+    <div class="box"><h2>Products</h2><div id="products"></div></div>
+    <div class="box"><h2>Orders</h2><div id="orders"></div></div>
+</div>
 
 <script>
-    function headers(){return {'Content-Type':'application/json','X-Admin-Key':sessionStorage.getItem('adminKey')||''}}
-    function saveKey(){sessionStorage.setItem('adminKey',document.getElementById('key').value);loadAll()}
+    function headers(){
+        return {
+            'Content-Type':'application/json',
+            'X-Admin-Key': sessionStorage.getItem('adminKey') || ''
+        }
+    }
+
+    async function login(){
+        let key = document.getElementById('key').value;
+        sessionStorage.setItem('adminKey', key);
+
+        let r = await fetch('/api/orders', {headers: headers()});
+        if(!r.ok){
+            sessionStorage.removeItem('adminKey');
+            document.getElementById('loginError').textContent = 'Wrong admin key';
+            return;
+        }
+        showAdmin();
+    }
+
+    function showAdmin(){
+        document.getElementById('loginBox').style.display = 'none';
+        document.getElementById('adminContent').style.display = 'block';
+        loadAll();
+    }
+
+    function logout(){
+        sessionStorage.removeItem('adminKey');
+        location.reload();
+    }
 
     async function addProduct(){
-        let body={
-            name:name.value, price:Number(price.value), category:category.value,
-            imageUrl:imageUrl.value, description:description.value, stock:Number(stock.value)
+        let body = {
+            name: document.getElementById('name').value,
+            price: Number(document.getElementById('price').value),
+            category: document.getElementById('category').value,
+            imageUrl: document.getElementById('imageUrl').value,
+            description: document.getElementById('description').value,
+            stock: Number(document.getElementById('stock').value)
         };
-        let r=await fetch('/api/products',{method:'POST',headers:headers(),body:JSON.stringify(body)});
-        alert(r.ok?'Product added':'Failed: '+(await r.text()));
-        loadAll();
+        let r = await fetch('/api/products', {
+            method:'POST', headers:headers(), body:JSON.stringify(body)
+        });
+        alert(r.ok ? 'Product added' : 'Failed: ' + (await r.text()));
+        if(r.ok) loadAll();
     }
 
     async function deleteProduct(id){
-        if(!confirm('Delete product?'))return;
-        await fetch('/api/products/'+id,{method:'DELETE',headers:headers()});
+        if(!confirm('Delete product?')) return;
+        await fetch('/api/products/' + id, {method:'DELETE', headers:headers()});
         loadAll();
     }
 
-    async function setStatus(id,status){
-        await fetch('/api/orders/'+id+'/status?status='+status,{method:'PATCH',headers:headers()});
+    async function setStatus(id, status){
+        await fetch('/api/orders/' + id + '/status?status=' + status, {
+            method:'PATCH', headers:headers()
+        });
         loadAll();
     }
 
     async function loadAll(){
-        let p=await (await fetch('/api/products')).json();
-        products.innerHTML=p.map(x=>`<div class="row"><b>${x.name}</b> ₦${x.price} | Stock: ${x.stock}
- <button class="small" onclick="deleteProduct(${x.id})">Delete</button></div>`).join('');
+        let p = await (await fetch('/api/products')).json();
+        document.getElementById('products').innerHTML = p.map(x => `
+  <div class="row">
+   <b>${x.name || 'Unnamed (delete me)'}</b> ₦${x.price} | Stock: ${x.stock}
+   <button class="small" onclick="deleteProduct(${x.id})">Delete</button>
+  </div>`).join('');
 
-        let oRes=await fetch('/api/orders',{headers:headers()});
-        if(!oRes.ok){orders.innerHTML='Enter correct admin key';return}
-        let o=await oRes.json();
-        orders.innerHTML=o.reverse().map(x=>`<div class="row">
-  <b>#${x.id}</b> ${x.customerEmail}<br>${x.items}<br>
-  ₦${x.total} | <b>${x.status}</b> | ${x.paystackRef||''}<br>
-  <button class="small" onclick="setStatus(${x.id},'SHIPPED')">Shipped</button>
-  <button class="small" onclick="setStatus(${x.id},'DELIVERED')">Delivered</button>
-  <button class="small" onclick="setStatus(${x.id},'FAILED')">Failed</button>
- </div>`).join('')||'No orders';
+        let oRes = await fetch('/api/orders', {headers:headers()});
+        if(!oRes.ok){ logout(); return; }
+        let o = await oRes.json();
+        document.getElementById('orders').innerHTML = o.reverse().map(x => `
+  <div class="row">
+   <b>#${x.id}</b> ${x.customerEmail}<br>
+   ${x.items}<br>
+   ₦${x.total} | <b>${x.status}</b> | ${x.paystackRef || ''}<br>
+   <button class="small" onclick="setStatus(${x.id},'SHIPPED')">Shipped</button>
+   <button class="small" onclick="setStatus(${x.id},'DELIVERED')">Delivered</button>
+   <button class="small" onclick="setStatus(${x.id},'FAILED')">Failed</button>
+  </div>`).join('') || 'No orders';
     }
-    loadAll();
+
+    // If already logged in this tab, skip login
+    if(sessionStorage.getItem('adminKey')){
+        fetch('/api/orders', {headers:headers()}).then(r => { if(r.ok) showAdmin(); });
+    }
 </script>
 </body>
 </html>

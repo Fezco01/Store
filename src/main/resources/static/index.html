@@ -58,7 +58,7 @@
 
     async function load() {
         let res = await fetch('/api/products');
-        products = await res.json();
+        products = (await res.json()).filter(p => p.name);
 
         let cats = [...new Set(products.map(p => p.category).filter(Boolean))];
         let select = document.getElementById('category');

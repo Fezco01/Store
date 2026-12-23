@@ -80,7 +80,11 @@ public class OrderService {
                 .retrieve()
                 .body(Map.class);
 
-        Map data = (Map) response.get("data");
+        Map data = response == null ? null : (Map) response.get("data");
+        if (data == null || data.get("status") == null || data.get("amount") == null) {
+            throw new InsufficientStockException("Could not verify payment with Paystack");
+        }
+
         String status = (String) data.get("status");
         long amountKobo = ((Number) data.get("amount")).longValue();
         long expectedKobo = Math.round(o.getTotal() * 100);

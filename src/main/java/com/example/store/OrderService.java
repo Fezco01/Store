@@ -10,6 +10,8 @@ import java.util.Map;
 
 @Service
 public class OrderService {
+    private static final boolean PROMO_FEZ2000_ACTIVE = true;
+
     private final OrderRepository orderRepo;
     private final ProductRepository productRepo;
     private final String paystackSecret;
@@ -23,19 +25,59 @@ public class OrderService {
 
     @Transactional
     public Order createOrder(CreateOrderRequest req) {
-        double total = 0;
+        double subtotal = 0;
         StringBuilder summary = new StringBuilder();
 
         for (var item : req.items()) {
             Product p = productRepo.findById(item.productId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + item.productId()));
             if (p.getStock() < item.qty()) {
-                throw new InsufficientStockException(
-                        "Only " + p.getStock() + " left for " + p.getName());
+                throw new InsufficientStockException("Only " + p.getStock() + " left for " + p.getName());
             }
-            total += p.getPrice() * item.qty();
+            subtotal += p.getPrice() * item.qty();
             summary.append(p.getName()).append(" x").append(item.qty()).append(", ");
         }
+
+        String area = req.deliveryArea() == null ? "MAINLAND" : req.deliveryArea().toUpperCase();
+        double delivery = subtotal >= 100000 ? 0 : ("ISLAND".equals(area) ? 3000 : 2000);
+
+        double discount = 0;
+        String discountName = "None";
+
+        if (subtotal >= 150000) {
+            discount = Math.min(subtotal * 0.10, 15000);
+            discountName = "Bulk 10%";
+        }
+
+        String promo = req.promoCode() == null ? "" : req.promoCode().trim().toUpperCase();
+        if (!promo.isEmpty()) {
+            double promoDiscount = 0;
+            String promoName = "";
+            if ("FEZWELCOME".equals(promo)) {
+                if (subtotal < 30000) throw new InsufficientStockException("FEZWELCOME needs minimum order ₦30,000");
+                if (orderRepo.existsByCustomerEmailIgnoreCaseAndStatus(req.customerEmail(), OrderStatus.PAID)) {
+                    throw new InsufficientStockException("FEZWELCOME is for first-time customers only");
+                }
+                promoDiscount = Math.min(subtotal * 0.05, 5000);
+                promoName = "FEZWELCOME 5%";
+            } else if ("FEZ2000".equals(promo)) {
+                if (!PROMO_FEZ2000_ACTIVE) throw new InsufficientStockException("FEZ2000 promo is not active");
+                if (subtotal < 50000) throw new InsufficientStockException("FEZ2000 needs minimum order ₦50,000");
+                promoDiscount = 2000;
+                promoName = "FEZ2000";
+            } else {
+                throw new InsufficientStockException("Invalid promo code");
+            }
+            if (promoDiscount > discount) {
+                discount = promoDiscount;
+                discountName = promoName;
+            }
+        }
+
+        double total = subtotal + delivery - discount;
+        summary.append("| Subtotal ₦").append(subtotal)
+                .append(" Delivery(").append(area).append(") ₦").append(delivery)
+                .append(" Discount(").append(discountName).append(") -₦").append(discount);
 
         Order o = new Order();
         o.setCustomerEmail(req.customerEmail());
@@ -96,7 +138,7 @@ public class OrderService {
             throw new InsufficientStockException("Payment verification failed");
         }
 
-        CreateOrderRequest createReq = new CreateOrderRequest(o.getCustomerEmail(), req.items());
+        CreateOrderRequest createReq = new CreateOrderRequest(o.getCustomerEmail(), req.items(), null, null);
         return markPaidAndDeductStock(orderId, req.reference(), createReq);
     }
 }

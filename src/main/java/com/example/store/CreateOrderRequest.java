@@ -6,7 +6,9 @@ import java.util.List;
 
 public record CreateOrderRequest(
         @Email @NotBlank String customerEmail,
-        @NotEmpty List<@Valid Item> items
+        @NotEmpty List<@Valid Item> items,
+        String promoCode,
+        String deliveryArea
 ) {
     public record Item(
             @NotNull Long productId,

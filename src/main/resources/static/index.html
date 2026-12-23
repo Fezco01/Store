@@ -67,6 +67,25 @@
         document.getElementById('cartTotal').textContent = total ? 'Total: ₦' + total : '';
     }
 
+    async function verifyPayment(orderId, reference, items){
+        try{
+            let verifyRes = await fetch('/api/orders/' + orderId + '/verify', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({reference:reference, items:items})
+            });
+            if(verifyRes.ok){
+                alert('Payment verified! Order PAID. Ref: ' + reference);
+                cart = []; updateCart(); load();
+            } else {
+                let err = await verifyRes.json().catch(() => ({}));
+                alert((err.error || 'Verification failed') + '. Ref: ' + reference);
+            }
+        }catch(e){
+            alert('Verify network error: ' + e.message + '. Ref: ' + reference);
+        }
+    }
+
     async function payWithPaystack(){
         if(cart.length === 0){ alert('Cart is empty'); return; }
         if(typeof PaystackPop === 'undefined'){
@@ -97,23 +116,8 @@
                 amount: Math.round(order.total * 100),
                 currency: 'NGN',
                 ref: 'FEZ-' + order.id + '-' + Date.now(),
-                callback: async function(response){
-                    try{
-                        let verifyRes = await fetch('/api/orders/' + order.id + '/verify', {
-                            method:'POST',
-                            headers:{'Content-Type':'application/json'},
-                            body:JSON.stringify({reference:response.reference, items:items})
-                        });
-                        if(verifyRes.ok){
-                            alert('Payment verified! Order PAID. Ref: ' + response.reference);
-                            cart = []; updateCart(); load();
-                        } else {
-                            let err = await verifyRes.json().catch(() => ({}));
-                            alert((err.error || 'Verification failed') + '. Ref: ' + response.reference);
-                        }
-                    }catch(e){
-                        alert('Verify network error: ' + e.message + '. Ref: ' + response.reference);
-                    }
+                callback: function(response){
+                    verifyPayment(order.id, response.reference, items);
                 },
                 onClose: function(){
                     alert('Payment cancelled. Order #' + order.id + ' is still PENDING.');

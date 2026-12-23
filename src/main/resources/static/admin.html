@@ -2,81 +2,82 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fez Admin</title>
-    <style>body {
-        font-family: Arial;
-        padding: 20px;
-        max-width: 600px;
-        margin: auto
-    }
-
-    input, textarea {
-        width: 100%;
-        padding: 10px;
-        margin: 8px 0
-    }
-
-    button {
-        background: #ff6a00;
-        color: #fff;
-        border: none;
-        padding: 12px;
-        width: 100%;
-        border-radius: 8px;
-        font-weight: bold
-    }
-
-    .card {
-        border: 1px solid #ddd;
-        padding: 10px;
-        margin: 10px 0;
-        border-radius: 10px
-    }</style>
+    <style>
+        body{font-family:Arial;margin:20px;background:#f6f6f6}
+        input,textarea,select,button{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc}
+        button{background:#111;color:#fff;cursor:pointer;font-weight:bold}
+        .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:16px}
+        .row{border-bottom:1px solid #eee;padding:10px 0}
+        .small{width:auto;padding:6px 12px}
+    </style>
 </head>
-<body><h1>Fez Store - Admin</h1>
-<input id="name" placeholder="Product name"><input id="price" type="number" placeholder="Price NGN"><input id="category"
-                                                                                                           placeholder="Category e.g Shoes"><input
-        id="image" placeholder="Image URL (paste Unsplash link)"><textarea id="desc"
-                                                                           placeholder="Description"></textarea><input
-        id="stock" type="number" placeholder="Stock" value="10">
-<button onclick="add()">Add Product</button>
-<h2>Orders</h2>
-<div id="orders"></div>
-<h2>Products</h2>
-<div id="list"></div>
+<body>
+<h1>Fez Admin</h1>
+
+<div class="box">
+    <h2>Admin Key</h2>
+    <input id="key" type="password" placeholder="Enter ADMIN_KEY">
+    <button onclick="saveKey()">Save Key & Load</button>
+</div>
+
+<div class="box">
+    <h2>Add Product</h2>
+    <input id="name" placeholder="Name">
+    <input id="price" type="number" placeholder="Price">
+    <input id="category" placeholder="Category">
+    <input id="imageUrl" placeholder="Image URL">
+    <textarea id="description" placeholder="Description"></textarea>
+    <input id="stock" type="number" placeholder="Stock" value="10">
+    <button onclick="addProduct()">Add Product</button>
+</div>
+
+<div class="box"><h2>Products</h2><div id="products"></div></div>
+<div class="box"><h2>Orders</h2><div id="orders"></div></div>
+
 <script>
-    async function load() {
-        let r = await fetch('/api/products');
-        let ps = await r.json();
-        document.getElementById('list').innerHTML = ps.map(p => `<div class="card"><b>${p.name}</b> - NGN ${p.price} <button onclick="del(${p.id})">Delete</button></div>`).join('');
-        let o = await (await fetch('/api/orders')).json();
-        document.getElementById('orders').innerHTML = o.map(x => `<div class="card">${x.customerEmail} - NGN ${x.total} - ${x.items} - Ref:${x.paystackRef}</div>`).join('') || 'No orders yet';
+    function headers(){return {'Content-Type':'application/json','X-Admin-Key':sessionStorage.getItem('adminKey')||''}}
+    function saveKey(){sessionStorage.setItem('adminKey',document.getElementById('key').value);loadAll()}
+
+    async function addProduct(){
+        let body={
+            name:name.value, price:Number(price.value), category:category.value,
+            imageUrl:imageUrl.value, description:description.value, stock:Number(stock.value)
+        };
+        let r=await fetch('/api/products',{method:'POST',headers:headers(),body:JSON.stringify(body)});
+        alert(r.ok?'Product added':'Failed: '+(await r.text()));
+        loadAll();
     }
 
-    async function add() {
-        await fetch('/api/products', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                name: name.value,
-                price: Number(price.value),
-                category: category.value,
-                imageUrl: image.value || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
-                description: desc.value,
-                stock: Number(stock.value || 10)
-            })
-        });
-        alert('Added!');
-        load();
+    async function deleteProduct(id){
+        if(!confirm('Delete product?'))return;
+        await fetch('/api/products/'+id,{method:'DELETE',headers:headers()});
+        loadAll();
     }
 
-    async function del(id) {
-        await fetch('/api/products/' + id, {method: 'DELETE'});
-        load();
+    async function setStatus(id,status){
+        await fetch('/api/orders/'+id+'/status?status='+status,{method:'PATCH',headers:headers()});
+        loadAll();
     }
 
-    load();
+    async function loadAll(){
+        let p=await (await fetch('/api/products')).json();
+        products.innerHTML=p.map(x=>`<div class="row"><b>${x.name}</b> ₦${x.price} | Stock: ${x.stock}
+ <button class="small" onclick="deleteProduct(${x.id})">Delete</button></div>`).join('');
+
+        let oRes=await fetch('/api/orders',{headers:headers()});
+        if(!oRes.ok){orders.innerHTML='Enter correct admin key';return}
+        let o=await oRes.json();
+        orders.innerHTML=o.reverse().map(x=>`<div class="row">
+  <b>#${x.id}</b> ${x.customerEmail}<br>${x.items}<br>
+  ₦${x.total} | <b>${x.status}</b> | ${x.paystackRef||''}<br>
+  <button class="small" onclick="setStatus(${x.id},'SHIPPED')">Shipped</button>
+  <button class="small" onclick="setStatus(${x.id},'DELIVERED')">Delivered</button>
+  <button class="small" onclick="setStatus(${x.id},'FAILED')">Failed</button>
+ </div>`).join('')||'No orders';
+    }
+    loadAll();
 </script>
 </body>
 </html>

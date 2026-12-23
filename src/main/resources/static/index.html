@@ -1,195 +1,131 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fez Store</title>
     <script src="https://js.paystack.co/v1/inline.js"></script>
     <style>
-        * { box-sizing: border-box; font-family: Arial, sans-serif; }
-        body { margin: 0; background: #f6f6f6; }
-        header { background: #111; color: white; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; }
-        header h1 { margin: 0; font-size: 22px; }
-        #cartBtn { background: #00c853; color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
-        .controls { padding: 16px 20px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .controls input, .controls select { padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 0 20px 20px; }
-        .card { background: white; border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-        .card img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; background: #ddd; }
-        .price { font-weight: bold; font-size: 18px; }
-        .stock { color: #555; font-size: 13px; }
-        .add { width: 100%; background: #111; color: white; border: none; padding: 11px; border-radius: 8px; cursor: pointer; margin-top: 10px; }
-        .add:disabled { background: #999; cursor: not-allowed; }
-        #cartBox { background: white; margin: 0 20px 20px; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-        .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
-        .qty button { padding: 4px 10px; cursor: pointer; }
-        #payBtn { width: 100%; background: #00c853; color: white; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 12px; }
-        #payBtn:disabled { background: #999; }
+        body{font-family:Arial;margin:0;background:#f6f6f6}
+        header{background:#111;color:#fff;padding:16px;display:flex;justify-content:space-between;position:sticky;top:0}
+        #products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;padding:14px}
+        .card{background:#fff;border-radius:12px;padding:12px}
+        .card img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+        button{background:#111;color:#fff;border:0;padding:10px;border-radius:8px;width:100%;cursor:pointer;font-weight:bold}
+        #cartBox{background:#fff;margin:14px;padding:16px;border-radius:12px}
     </style>
 </head>
 <body>
-
-<header>
-    <h1>Fez Store</h1>
-    <button id="cartBtn" onclick="document.getElementById('cartBox').scrollIntoView()">Cart (<span id="cartCount">0</span>)</button>
-</header>
-
-<div class="controls">
-    <input id="search" placeholder="Search products..." oninput="render()">
-    <select id="category" onchange="render()">
-        <option value="">All Categories</option>
-    </select>
-</div>
-
-<div class="grid" id="grid"></div>
-
+<header><b>FEZ</b><span id="cartCount">Cart: 0</span></header>
+<div id="products">Loading...</div>
 <div id="cartBox">
-    <h2>Your Cart</h2>
+    <h2>Cart</h2>
     <div id="cartItems">Cart is empty</div>
-    <h3>Total: ₦<span id="cartTotal">0</span></h3>
-    <button id="payBtn" onclick="payWithPaystack()">Pay with Paystack</button>
+    <h3 id="cartTotal"></h3>
+    <button onclick="payWithPaystack()">Checkout with Paystack</button>
 </div>
 
 <script>
-    const PAYSTACK_PUBLIC_KEY = 'pk_test_bd48eeb8a1a5342154630e93ecc2554931b07244';
-
+    const PAYSTACK_PUBLIC_KEY = 'pk_test_REPLACE_WITH_YOUR_KEY';
     let products = [];
     let cart = [];
 
-    async function load() {
-        let res = await fetch('/api/products');
-        products = (await res.json()).filter(p => p.name);
-
-        let cats = [...new Set(products.map(p => p.category).filter(Boolean))];
-        let select = document.getElementById('category');
-        let current = select.value;
-        select.innerHTML = '<option value="">All Categories</option>' +
-            cats.map(c => `<option value="${c}">${c}</option>`).join('');
-        select.value = current;
-
-        render();
+    async function load(){
+        let r = await fetch('/api/products');
+        products = await r.json();
+        document.getElementById('products').innerHTML = products.map(p => `
+  <div class="card">
+   <img src="${p.imageUrl || ''}">
+   <h3>${p.name}</h3>
+   <p>${p.description || ''}</p>
+   <p><b>₦${p.price}</b> | Stock: ${p.stock}</p>
+   <button onclick="addToCart(${p.id})" ${p.stock < 1 ? 'disabled' : ''}>
+    ${p.stock < 1 ? 'Out of Stock' : 'Add to Cart'}
+   </button>
+  </div>`).join('');
     }
 
-    function render() {
-        let q = document.getElementById('search').value.toLowerCase();
-        let cat = document.getElementById('category').value;
-
-        let filtered = products.filter(p =>
-            p.name.toLowerCase().includes(q) &&
-            (cat === '' || p.category === cat)
-        );
-
-        document.getElementById('grid').innerHTML = filtered.map(p => `
-        <div class="card">
-            <img src="${p.imageUrl || ''}" alt="${p.name}">
-            <h3>${p.name}</h3>
-            <p>${p.description || ''}</p>
-            <p class="price">₦${Number(p.price).toLocaleString()}</p>
-            <p class="stock">${p.stock > 0 ? p.stock + ' in stock' : 'Out of stock'}</p>
-            <button class="add" ${p.stock <= 0 ? 'disabled' : ''} onclick="addToCart(${p.id})">
-                ${p.stock > 0 ? 'Add to Cart' : 'Out of Stock'}
-            </button>
-        </div>
-    `).join('') || '<p>No products found</p>';
-    }
-
-    function addToCart(id) {
+    function addToCart(id){
         let p = products.find(x => x.id === id);
         let item = cart.find(x => x.id === id);
-        if (item) {
-            if (item.qty >= p.stock) { alert('Only ' + p.stock + ' left'); return; }
+        if(item){
+            if(item.qty >= p.stock){ alert('Only ' + p.stock + ' left'); return; }
             item.qty++;
         } else {
-            cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+            cart.push({id:p.id, name:p.name, price:p.price, qty:1});
         }
         updateCart();
     }
 
-    function changeQty(id, delta) {
-        let item = cart.find(x => x.id === id);
-        let p = products.find(x => x.id === id);
-        item.qty += delta;
-        if (item.qty > p.stock) { item.qty = p.stock; alert('Only ' + p.stock + ' left'); }
-        if (item.qty <= 0) cart = cart.filter(x => x.id !== id);
-        updateCart();
-    }
-
-    function updateCart() {
+    function updateCart(){
         document.getElementById('cartCount').textContent =
-            cart.reduce((sum, c) => sum + c.qty, 0);
-
-        document.getElementById('cartItems').innerHTML = cart.length === 0
-            ? 'Cart is empty'
-            : cart.map(c => `
-            <div class="cart-row">
-                <span>${c.name} - ₦${(c.price * c.qty).toLocaleString()}</span>
-                <span class="qty">
-                    <button onclick="changeQty(${c.id}, -1)">-</button>
-                    ${c.qty}
-                    <button onclick="changeQty(${c.id}, 1)">+</button>
-                </span>
-            </div>
-        `).join('');
-
-        document.getElementById('cartTotal').textContent =
-            cart.reduce((sum, c) => sum + c.price * c.qty, 0).toLocaleString();
+            'Cart: ' + cart.reduce((s,c) => s + c.qty, 0);
+        document.getElementById('cartItems').innerHTML = cart.length ?
+            cart.map(c => `<div>${c.name} x${c.qty} = ₦${c.price * c.qty}</div>`).join('')
+            : 'Cart is empty';
+        let total = cart.reduce((s,c) => s + c.price * c.qty, 0);
+        document.getElementById('cartTotal').textContent = total ? 'Total: ₦' + total : '';
     }
 
-    async function payWithPaystack() {
-        if (cart.length === 0) { alert('Cart is empty'); return; }
-
-        const email = prompt('Enter your email for receipt:', 'customer@test.com');
-        if (!email) return;
-
-        const items = cart.map(c => ({ productId: c.id, qty: c.qty }));
-
-        let orderRes = await fetch('/api/orders', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customerEmail: email, items: items })
-        });
-
-        if (!orderRes.ok) {
-            let err = await orderRes.json().catch(() => ({}));
-            alert(err.error || 'Could not create order. Check stock.');
+    async function payWithPaystack(){
+        if(cart.length === 0){ alert('Cart is empty'); return; }
+        if(typeof PaystackPop === 'undefined'){
+            alert('Paystack script did not load. Check internet and refresh.');
             return;
         }
+        const email = prompt('Enter your email for receipt:', 'customer@test.com');
+        if(!email) return;
+        const items = cart.map(c => ({productId:c.id, qty:c.qty}));
 
-        let order = await orderRes.json();
-
-        let handler = PaystackPop.setup({
-            key: PAYSTACK_PUBLIC_KEY,
-            email: email,
-            amount: Math.round(order.total * 100),
-            currency: 'NGN',
-            ref: 'FEZ-' + order.id + '-' + Date.now(),
-            callback: async function(response) {
-                let verifyRes = await fetch('/api/orders/' + order.id + '/verify', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ reference: response.reference, items: items })
-                });
-
-                if (verifyRes.ok) {
-                    alert('Payment verified! Order PAID. Ref: ' + response.reference);
-                    cart = [];
-                    updateCart();
-                    load();
-                } else {
-                    let err = await verifyRes.json().catch(() => ({}));
-                    alert((err.error || 'Verification failed') + '. Ref: ' + response.reference);
-                }
-            },
-            onClose: function() {
-                alert('Payment cancelled. Order #' + order.id + ' is still PENDING.');
+        try{
+            let orderRes = await fetch('/api/orders', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({customerEmail:email, items:items})
+            });
+            if(!orderRes.ok){
+                let err = await orderRes.json().catch(() => ({}));
+                alert(err.error || ('Could not create order. Status: ' + orderRes.status));
+                return;
             }
-        });
+            let order = await orderRes.json();
+            alert('Order created #' + order.id + ' total ₦' + order.total + '. Opening Paystack...');
 
-        handler.openIframe();
+            let handler = PaystackPop.setup({
+                key: PAYSTACK_PUBLIC_KEY,
+                email: email,
+                amount: Math.round(order.total * 100),
+                currency: 'NGN',
+                ref: 'FEZ-' + order.id + '-' + Date.now(),
+                callback: async function(response){
+                    try{
+                        let verifyRes = await fetch('/api/orders/' + order.id + '/verify', {
+                            method:'POST',
+                            headers:{'Content-Type':'application/json'},
+                            body:JSON.stringify({reference:response.reference, items:items})
+                        });
+                        if(verifyRes.ok){
+                            alert('Payment verified! Order PAID. Ref: ' + response.reference);
+                            cart = []; updateCart(); load();
+                        } else {
+                            let err = await verifyRes.json().catch(() => ({}));
+                            alert((err.error || 'Verification failed') + '. Ref: ' + response.reference);
+                        }
+                    }catch(e){
+                        alert('Verify network error: ' + e.message + '. Ref: ' + response.reference);
+                    }
+                },
+                onClose: function(){
+                    alert('Payment cancelled. Order #' + order.id + ' is still PENDING.');
+                }
+            });
+            handler.openIframe();
+        }catch(e){
+            alert('Network error creating order: ' + e.message);
+        }
     }
 
     load();
-    updateCart();
 </script>
 </body>
 </html>

@@ -6,17 +6,18 @@
     <title>Fez Admin</title>
     <style>
         body{font-family:Arial;margin:20px;background:#f6f6f6}
-        input,textarea,select,button{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc;box-sizing:border-box}
+        input,textarea,button{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc;box-sizing:border-box}
         button{background:#111;color:#fff;cursor:pointer;font-weight:bold}
+        label{font-size:13px;color:#555;font-weight:bold}
         .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:16px;max-width:800px;margin-left:auto;margin-right:auto}
         .row{border-bottom:1px solid #eee;padding:10px 0}
         .small{width:auto;padding:6px 12px}
         #adminContent{display:none}
         #loginError{color:red}
+        summary{cursor:pointer;padding:8px 0}
     </style>
 </head>
 <body>
-
 <div class="box" id="loginBox">
     <h1>Fez Admin Login</h1>
     <input id="key" type="password" placeholder="Enter ADMIN_KEY">
@@ -25,11 +26,7 @@
 </div>
 
 <div id="adminContent">
-    <div class="box">
-        <h1>Fez Admin</h1>
-        <button onclick="logout()">Logout</button>
-    </div>
-
+    <div class="box"><h1>Fez Admin</h1><button onclick="logout()">Logout</button></div>
     <div class="box">
         <h2>Add Product</h2>
         <input id="name" placeholder="Name">
@@ -40,24 +37,17 @@
         <input id="stock" type="number" placeholder="Stock" value="10">
         <button onclick="addProduct()">Add Product</button>
     </div>
-
-    <div class="box"><h2>Products</h2><div id="products"></div></div>
+    <div class="box"><h2>Products (tap to edit)</h2><div id="products"></div></div>
     <div class="box"><h2>Orders</h2><div id="orders"></div></div>
 </div>
 
 <script>
     function headers(){
-        return {
-            'Content-Type':'application/json',
-            'X-Admin-Key': sessionStorage.getItem('adminKey') || ''
-        }
+        return {'Content-Type':'application/json','X-Admin-Key':sessionStorage.getItem('adminKey') || ''};
     }
-
     async function login(){
-        let key = document.getElementById('key').value;
-        sessionStorage.setItem('adminKey', key);
-
-        let r = await fetch('/api/orders', {headers: headers()});
+        sessionStorage.setItem('adminKey', document.getElementById('key').value);
+        let r = await fetch('/api/orders', {headers:headers()});
         if(!r.ok){
             sessionStorage.removeItem('adminKey');
             document.getElementById('loginError').textContent = 'Wrong admin key';
@@ -65,62 +55,75 @@
         }
         showAdmin();
     }
-
     function showAdmin(){
         document.getElementById('loginBox').style.display = 'none';
         document.getElementById('adminContent').style.display = 'block';
         loadAll();
     }
-
-    function logout(){
-        sessionStorage.removeItem('adminKey');
-        location.reload();
-    }
+    function logout(){ sessionStorage.removeItem('adminKey'); location.reload(); }
 
     async function addProduct(){
         let body = {
-            name: document.getElementById('name').value,
-            price: Number(document.getElementById('price').value),
-            category: document.getElementById('category').value,
-            imageUrl: document.getElementById('imageUrl').value,
-            description: document.getElementById('description').value,
-            stock: Number(document.getElementById('stock').value)
+            name:document.getElementById('name').value,
+            price:Number(document.getElementById('price').value),
+            category:document.getElementById('category').value,
+            imageUrl:document.getElementById('imageUrl').value,
+            description:document.getElementById('description').value,
+            stock:Number(document.getElementById('stock').value)
         };
-        let r = await fetch('/api/products', {
-            method:'POST', headers:headers(), body:JSON.stringify(body)
-        });
+        let r = await fetch('/api/products', {method:'POST',headers:headers(),body:JSON.stringify(body)});
         alert(r.ok ? 'Product added' : 'Failed: ' + (await r.text()));
+        if(r.ok) loadAll();
+    }
+
+    async function updateProduct(id){
+        let body = {
+            name:document.getElementById('edit-name-' + id).value,
+            price:Number(document.getElementById('edit-price-' + id).value),
+            category:document.getElementById('edit-category-' + id).value,
+            imageUrl:document.getElementById('edit-image-' + id).value,
+            description:document.getElementById('edit-desc-' + id).value,
+            stock:Number(document.getElementById('edit-stock-' + id).value)
+        };
+        let r = await fetch('/api/products/' + id, {method:'PUT',headers:headers(),body:JSON.stringify(body)});
+        alert(r.ok ? 'Product updated' : 'Failed: ' + (await r.text()));
         if(r.ok) loadAll();
     }
 
     async function deleteProduct(id){
         if(!confirm('Delete product?')) return;
-        await fetch('/api/products/' + id, {method:'DELETE', headers:headers()});
+        let r = await fetch('/api/products/' + id, {method:'DELETE',headers:headers()});
+        alert(r.ok ? 'Product deleted' : 'Failed: ' + (await r.text()));
         loadAll();
     }
 
     async function setStatus(id, status){
-        await fetch('/api/orders/' + id + '/status?status=' + status, {
-            method:'PATCH', headers:headers()
-        });
+        await fetch('/api/orders/' + id + '/status?status=' + status, {method:'PATCH',headers:headers()});
         loadAll();
     }
 
     async function loadAll(){
         let p = await (await fetch('/api/products')).json();
         document.getElementById('products').innerHTML = p.map(x => `
-  <div class="row">
-   <b>${x.name || 'Unnamed (delete me)'}</b> ₦${x.price} | Stock: ${x.stock}
-   <button class="small" onclick="deleteProduct(${x.id})">Delete</button>
-  </div>`).join('');
+  <details class="row">
+   <summary><b>${x.name || 'Unnamed (delete me)'}</b> ₦${x.price} | Stock: ${x.stock} ▾</summary>
+   <label>Name</label><input id="edit-name-${x.id}" value="${x.name || ''}">
+   <label>Price</label><input id="edit-price-${x.id}" type="number" value="${x.price}">
+   <label>Category</label><input id="edit-category-${x.id}" value="${x.category || ''}">
+   <label>Image URL</label><input id="edit-image-${x.id}" value="${x.imageUrl || ''}">
+   <img src="${x.imageUrl || ''}" style="width:100%;height:160px;object-fit:cover;border-radius:8px">
+   <label>Description</label><textarea id="edit-desc-${x.id}">${x.description || ''}</textarea>
+   <label>Stock / Quantity</label><input id="edit-stock-${x.id}" type="number" value="${x.stock}">
+   <button onclick="updateProduct(${x.id})">Save Changes</button>
+   <button onclick="deleteProduct(${x.id})" style="background:#c62828">Delete</button>
+  </details>`).join('');
 
         let oRes = await fetch('/api/orders', {headers:headers()});
         if(!oRes.ok){ logout(); return; }
         let o = await oRes.json();
         document.getElementById('orders').innerHTML = o.reverse().map(x => `
   <div class="row">
-   <b>#${x.id}</b> ${x.customerEmail}<br>
-   ${x.items}<br>
+   <b>#${x.id}</b> ${x.customerEmail}<br>${x.items}<br>
    ₦${x.total} | <b>${x.status}</b> | ${x.paystackRef || ''}<br>
    <button class="small" onclick="setStatus(${x.id},'SHIPPED')">Shipped</button>
    <button class="small" onclick="setStatus(${x.id},'DELIVERED')">Delivered</button>
@@ -128,7 +131,6 @@
   </div>`).join('') || 'No orders';
     }
 
-    // If already logged in this tab, skip login
     if(sessionStorage.getItem('adminKey')){
         fetch('/api/orders', {headers:headers()}).then(r => { if(r.ok) showAdmin(); });
     }

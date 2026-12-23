@@ -2,13 +2,13 @@ package com.example.store;
 
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/products")
+@CrossOrigin(origins = "*")
 public class ProductController {
-
     private final ProductRepository repo;
 
     public ProductController(ProductRepository repo) {
@@ -16,7 +16,7 @@ public class ProductController {
     }
 
     @GetMapping
-    public List<Product> getAll() {
+    public List<Product> all() {
         return repo.findAll();
     }
 
@@ -33,17 +33,15 @@ public class ProductController {
 
     @PutMapping("/{id}")
     public Product update(@PathVariable Long id, @Valid @RequestBody Product updated) {
-        Product existing = repo.findById(id)
+        Product p = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
-
-        existing.setName(updated.getName());
-        existing.setDescription(updated.getDescription());
-        existing.setPrice(updated.getPrice());
-        existing.setCategory(updated.getCategory());
-        existing.setImageUrl(updated.getImageUrl());
-        existing.setStock(updated.getStock());
-
-        return repo.save(existing);
+        p.setName(updated.getName());
+        p.setPrice(updated.getPrice());
+        p.setCategory(updated.getCategory());
+        p.setImageUrl(updated.getImageUrl());
+        p.setDescription(updated.getDescription());
+        p.setStock(updated.getStock());
+        return repo.save(p);
     }
 
     @DeleteMapping("/{id}")
